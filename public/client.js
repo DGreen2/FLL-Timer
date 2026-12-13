@@ -17,6 +17,10 @@ let warningPlayed = false;
 let currentRoomCode = null;
 let isRunning = false;
 let clockOffset = 0; // Difference between server and client time
+let audioContext = null;
+let clockSynced = false; // true once the first batch of sync samples has finished
+let syncPending = 0;
+let bestSync = null;
 
 // Audio management with default sounds
 const audioFiles = {
@@ -36,8 +40,8 @@ function initDefaultSounds() {
     abort: '/sounds/stop.mp3'
   };
   
-  const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-  
+  audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
   // Try to load each sound file, fallback to beep if not found
   Object.keys(defaultSounds).forEach(type => {
     const audio = new Audio(defaultSounds[type]);
@@ -303,14 +307,33 @@ function handleSoundUpload(event, type) {
   }
 }
 
+// Browsers block sound until the page has been clicked/tapped once.
+// Show a hint if a sound is blocked, and clear it on the first interaction.
+const soundHint = document.getElementById('soundHint');
+
+function unlockAudio() {
+  if (audioContext && audioContext.state === 'suspended') {
+    audioContext.resume();
+  }
+  soundHint.style.display = 'none';
+}
+['pointerdown', 'keydown', 'touchstart'].forEach(evt =>
+  window.addEventListener(evt, unlockAudio, { passive: true })
+);
+
 function playSound(type) {
   if (audioFiles[type]) {
     try {
-      // Clone audio for overlapping sounds
       if (audioFiles[type].cloneNode) {
-        const sound = audioFiles[type].cloneNode();
+        // Replay the preloaded sound directly (cloning it re-loads the file and adds delay)
+        const sound = audioFiles[type];
         sound.currentTime = 0;
-        sound.play().catch(e => console.log('Audio play failed:', e));
+        sound.play().catch(e => {
+          console.log('Audio play failed:', e);
+          if (e && e.name === 'NotAllowedError') {
+            soundHint.style.display = 'block';
+          }
+        });
       } else if (audioFiles[type].play) {
         // For beep sounds
         audioFiles[type].play();
@@ -332,8 +355,9 @@ function connectWebSocket() {
   ws.onopen = () => {
     statusDiv.textContent = 'Connected';
     statusDiv.className = 'status connected';
-    // Sync clock with server
-    syncClock();
+    // Sync clock with server (several samples; the fastest round trip is the most accurate)
+    clockSynced = false;
+    syncClock(8, 50);
   };
   
   ws.onclose = () => {
@@ -348,18 +372,48 @@ function connectWebSocket() {
   };
 }
 
-function syncClock() {
-  const clientTime = Date.now();
-  ws.send(JSON.stringify({ type: 'sync', clientTime }));
+function sendSyncPing() {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'sync', clientTime: Date.now() }));
+  }
 }
+
+// Take `count` clock samples `gapMs` apart. The sample with the shortest round trip
+// has the least network noise, so its offset is used.
+function syncClock(count = 5, gapMs = 100) {
+  syncPending = count;
+  bestSync = null;
+  syncGap = gapMs;
+  sendSyncPing();
+}
+let syncGap = 100;
+
+function handleSyncReply(data) {
+  const now = Date.now();
+  const roundTripTime = now - data.clientTime;
+  const offset = data.serverTime + roundTripTime / 2 - now;
+  if (!bestSync || roundTripTime < bestSync.rtt) {
+    bestSync = { rtt: roundTripTime, offset };
+    // For the first batch apply the best so far right away; later batches apply when done
+    if (!clockSynced) clockOffset = offset;
+  }
+  syncPending--;
+  if (syncPending > 0) {
+    setTimeout(sendSyncPing, syncGap);
+  } else {
+    clockOffset = bestSync.offset;
+    clockSynced = true;
+    console.log(`Clock sync: offset ${clockOffset.toFixed(1)}ms (best round trip ${bestSync.rtt}ms)`);
+  }
+}
+
+// Re-sync every 30 seconds to catch clock drift
+setInterval(() => syncClock(5, 100), 30000);
 
 function handleServerMessage(data) {
   switch(data.type) {
     case 'sync':
-      // Calculate clock offset for better synchronization
-      const roundTripTime = Date.now() - data.clientTime;
-      clockOffset = data.serverTime - Date.now() + (roundTripTime / 2);
-      console.log(`Clock sync: offset ${clockOffset}ms`);
+      handleSyncReply(data);
       break;
       
     case 'state':

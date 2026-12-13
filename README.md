@@ -81,6 +81,7 @@ Open `/status` (for example `http://YOUR_LOCAL_IP:4000/status`) to see the activ
 
 - **Service shows Running for a few seconds, then stops:** another copy of the server (for example `start-fll-timer.bat` or a terminal) is already using port 4000. Stop that one, then start the service.
 - **Other devices can't open the page:** check that the firewall rule "FLL Timer" exists (the install script creates it), that you're using the right IP address and port, and that the devices are on the same network. Some guest/school Wi-Fi blocks device-to-device traffic.
+- **No sound on a display:** browsers block sound until the page has been clicked or tapped once. A red "Tap or click anywhere to enable sound" note appears in the bottom right when a sound is blocked; click or tap the page once and it goes away.
 - **Installer says `Cannot find module 'node-windows'`:** use the latest `Install Service.bat` and run it again (it needs internet once to download it).
 - **Freshly cloned and nothing runs:** run `npm install` first (`node_modules` is not stored in the repo).
 
