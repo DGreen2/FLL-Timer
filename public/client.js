@@ -90,10 +90,22 @@ roomCodeInput.addEventListener('keypress', (e) => {
   }
 });
 
+// Room codes that can be used in a direct link (http://host:port/<room>)
+const URL_ROOM_PATTERN = /^[a-z0-9_-]{3,20}$/i;
+
+function getRoomFromUrl() {
+  const path = decodeURIComponent(window.location.pathname.replace(/^\/+|\/+$/g, ''));
+  return URL_ROOM_PATTERN.test(path) ? path.toLowerCase() : null;
+}
+
 function joinRoom() {
   const code = roomCodeInput.value.trim().toLowerCase();
   if (code.length >= 3 && code.length <= 20) {
     currentRoomCode = code;
+    // Keep the room in the address bar so a reload or bookmark returns to it
+    if (URL_ROOM_PATTERN.test(code)) {
+      history.replaceState(null, '', '/' + code);
+    }
     // Store room code with TTL (24 hours)
     const roomData = {
       code: code,
@@ -110,6 +122,17 @@ function joinRoom() {
 }
 
 function loadSavedRoomCode() {
+  // A room in the URL (e.g. /test) takes priority over the saved room
+  const urlRoom = getRoomFromUrl();
+  if (urlRoom) {
+    currentRoomCode = urlRoom;
+    localStorage.setItem('roomCode', JSON.stringify({ code: urlRoom, timestamp: Date.now() }));
+    roomCodeModal.style.display = 'none';
+    roomCodeDisplay.textContent = `Room: ${urlRoom.toUpperCase()}`;
+    connectWebSocket();
+    return true;
+  }
+
   const savedRoom = localStorage.getItem('roomCode');
   if (savedRoom) {
     try {
@@ -146,10 +169,100 @@ roomCodeDisplay.addEventListener('click', () => {
   // Reset state
   currentRoomCode = null;
   roomCodeInput.value = '';
+  // Leave the room's URL so a reload doesn't rejoin it
+  history.replaceState(null, '', '/');
   // Show room code modal
-  roomCodeModal.style.display = 'flex';
+  showRoomModal();
   statusDiv.textContent = 'Disconnected';
   statusDiv.className = 'status disconnected';
+  hideStatusInfo();
+});
+
+// List of active rooms in the room code modal (click one to join it)
+const roomList = document.getElementById('roomList');
+
+async function refreshRoomList() {
+  try {
+    const res = await fetch('/status.json');
+    const status = await res.json();
+    roomList.textContent = '';
+    if (status.rooms.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'room-list-empty';
+      empty.textContent = 'No active rooms yet. Enter a code above to create one.';
+      roomList.appendChild(empty);
+      return;
+    }
+    status.rooms.forEach(r => {
+      const item = document.createElement('div');
+      item.className = 'room-list-item';
+      const name = document.createElement('span');
+      name.textContent = r.room;
+      const count = document.createElement('span');
+      count.textContent = `${r.devices} device${r.devices === 1 ? '' : 's'}`;
+      item.append(name, count);
+      item.addEventListener('click', () => {
+        roomCodeInput.value = r.room;
+        joinRoom();
+      });
+      roomList.appendChild(item);
+    });
+  } catch (e) {
+    roomList.textContent = '';
+  }
+}
+
+let roomListTimer = null;
+function showRoomModal() {
+  roomCodeModal.style.display = 'flex';
+  refreshRoomList();
+  clearInterval(roomListTimer);
+  roomListTimer = setInterval(() => {
+    if (roomCodeModal.style.display === 'none') {
+      clearInterval(roomListTimer);
+    } else {
+      refreshRoomList();
+    }
+  }, 3000);
+}
+
+// Connection status: hover or click to see devices in this room
+const statusInfo = document.getElementById('statusInfo');
+
+async function showStatusInfo() {
+  try {
+    const res = await fetch('/status.json');
+    const status = await res.json();
+    const mine = status.rooms.find(r => r.room === currentRoomCode);
+    const devices = mine ? mine.devices : 0;
+    statusInfo.textContent = '';
+    const lines = currentRoomCode
+      ? [`Room ${currentRoomCode.toUpperCase()}: ${devices} device${devices === 1 ? '' : 's'}`]
+      : ['Not in a room'];
+    lines.push(`All rooms: ${status.activeRooms} active, ${status.totalDevices} device${status.totalDevices === 1 ? '' : 's'}`);
+    lines.forEach(text => {
+      const div = document.createElement('div');
+      div.textContent = text;
+      statusInfo.appendChild(div);
+    });
+    statusInfo.style.display = 'block';
+  } catch (e) {
+    statusInfo.textContent = 'Status unavailable';
+    statusInfo.style.display = 'block';
+  }
+}
+
+function hideStatusInfo() {
+  statusInfo.style.display = 'none';
+}
+
+statusDiv.addEventListener('mouseenter', showStatusInfo);
+statusDiv.addEventListener('mouseleave', hideStatusInfo);
+// Click opens the full status page in a new tab
+statusDiv.title = 'Click to open the full status page';
+statusDiv.addEventListener('click', () => {
+  hideStatusInfo();
+  window.open('/status', '_blank');
 });
 
 // Settings modal handlers
@@ -214,7 +327,7 @@ function connectWebSocket() {
   if (!currentRoomCode) return;
   
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  ws = new WebSocket(`${protocol}//${window.location.host}?room=${currentRoomCode}`);
+  ws = new WebSocket(`${protocol}//${window.location.host}?room=${encodeURIComponent(currentRoomCode)}`);
   
   ws.onopen = () => {
     statusDiv.textContent = 'Connected';
@@ -381,9 +494,15 @@ resetBtn.addEventListener('click', () => {
   }
 });
 
+// Show the running server version
+fetch('/status.json')
+  .then(res => res.json())
+  .then(s => { document.getElementById('versionLabel').textContent = `v${s.version}`; })
+  .catch(() => {});
+
 // Initialize
 initDefaultSounds();
 // Try to load saved room code, otherwise show room code modal
 if (!loadSavedRoomCode()) {
-  roomCodeModal.style.display = 'flex';
+  showRoomModal();
 }
