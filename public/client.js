@@ -240,15 +240,9 @@ async function showStatusInfo() {
     const mine = status.rooms.find(r => r.room === currentRoomCode);
     const devices = mine ? mine.devices : 0;
     statusInfo.textContent = '';
-    const lines = currentRoomCode
-      ? [`Room ${currentRoomCode.toUpperCase()}: ${devices} device${devices === 1 ? '' : 's'}`]
-      : ['Not in a room'];
-    lines.push(`All rooms: ${status.activeRooms} active, ${status.totalDevices} device${status.totalDevices === 1 ? '' : 's'}`);
-    lines.forEach(text => {
-      const div = document.createElement('div');
-      div.textContent = text;
-      statusInfo.appendChild(div);
-    });
+    statusInfo.textContent = currentRoomCode
+      ? `Room ${currentRoomCode.toUpperCase()}: ${devices} device${devices === 1 ? '' : 's'}`
+      : 'Not in a room';
     statusInfo.style.display = 'block';
   } catch (e) {
     statusInfo.textContent = 'Status unavailable';

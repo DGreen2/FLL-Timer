@@ -69,7 +69,7 @@ Look for your local network IP (usually starts with 192.168.x.x or 10.x.x.x)
 
 - Go to `http://YOUR_LOCAL_IP:4000/<room>` (for example `/field1`) to open the timer directly in that room. Room names in links can use letters, numbers, `-` and `_` (3-20 characters). The address stays on that URL, so a reload or a display that restarts returns to the same room.
 - The room entry page lists the active rooms and their device counts. Click one to join it, or type a new code to create a room.
-- Hover over the Connected/Disconnected box in the top right to see how many devices are in your room and how many rooms and devices there are in total. Click it to open the full status page in a new tab.
+- Hover over the Connected/Disconnected box in the top right to see how many devices are in your room. Click it to open the full status page in a new tab.
 - Without a room in the URL, the browser remembers the last room for 24 hours (stored in the browser's local storage, not cookies). A room in the URL has no time limit.
 - Click the room badge in the top left to leave the room and pick another.
 
