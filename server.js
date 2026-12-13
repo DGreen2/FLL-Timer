@@ -4,6 +4,7 @@ import { createServer } from 'http';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { readFileSync } from 'fs';
+import { networkInterfaces } from 'os';
 import { reverse as dnsReverse } from 'dns/promises';
 import { parse } from 'url';
 
@@ -119,6 +120,20 @@ function getDeviceList() {
   return devices.sort((a, b) => a.room.localeCompare(b.room) || a.ip.localeCompare(b.ip));
 }
 
+// Addresses other devices can use to reach this server (one per network adapter)
+function getServerAddresses() {
+  const addresses = [];
+  for (const [name, nets] of Object.entries(networkInterfaces())) {
+    for (const net of nets || []) {
+      // Some Node versions report family as the number 4, others as 'IPv4'
+      if ((net.family === 'IPv4' || net.family === 4) && !net.internal) {
+        addresses.push({ adapter: name, url: `http://${net.address}:${PORT}` });
+      }
+    }
+  }
+  return addresses;
+}
+
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 app.get('/status.json', (req, res) => res.json(getStatus()));
@@ -128,7 +143,10 @@ app.get('/status', (req, res) => {
   const rows = s.rooms.map(r =>
     `<tr><td>${escapeHtml(r.room)}</td><td>${r.devices}</td><td>${r.isRunning ? 'Running' : 'Stopped'}</td></tr>`
   ).join('') || '<tr><td colspan="3">No active rooms</td></tr>';
-  const deviceRows = getDeviceList().map(d =>
+  const addressItems = getServerAddresses().map(a =>
+    `<li><b>${escapeHtml(a.url)}</b> <span class="small">(${escapeHtml(a.adapter)})</span></li>`
+  ).join('') || '<li>No network connection found</li>';
+  const deviceRows =getDeviceList().map(d =>
     `<tr><td>${escapeHtml(d.room)}</td><td>${escapeHtml(d.ip)}</td><td>${escapeHtml(d.hostname)}</td><td>${escapeHtml(d.device)}</td><td>${escapeHtml(d.connected)}</td></tr>`
   ).join('') || '<tr><td colspan="5">No devices connected</td></tr>';
   res.send(`<!DOCTYPE html>
@@ -143,6 +161,9 @@ app.get('/status', (req, res) => {
   .small { color: #aaa; font-size: 0.9em; }
 </style></head><body>
 <h1>Timer Status</h1>
+<p>Other devices connect to this server at:</p>
+<ul>${addressItems}</ul>
+<p class="small">If there are several addresses, use the one on the same network as the other devices (usually Wi-Fi or Ethernet). Add <b>/roomname</b> to the end to go straight to a room.</p>
 <p>Active rooms: <b>${s.activeRooms}</b> &nbsp; Total devices: <b>${s.totalDevices}</b></p>
 <table><tr><th>Room</th><th>Devices</th><th>Timer</th></tr>${rows}</table>
 <h2>Connected devices</h2>

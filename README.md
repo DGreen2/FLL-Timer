@@ -75,7 +75,7 @@ Look for your local network IP (usually starts with 192.168.x.x or 10.x.x.x)
 
 ## Status page
 
-Open `/status` (for example `http://YOUR_LOCAL_IP:4000/status`) to see the active rooms, how many devices are connected to each, and whether each timer is running. It refreshes every 5 seconds. It also lists each connected device with its IP address, hostname (best effort, often blank), device/browser type (from the browser's user agent) and how long it has been connected. `/status.json` returns only the room and device counts, not the per-device details. Every open timer page counts as a device, whether it is displaying or controlling.
+Open `/status` (for example `http://YOUR_LOCAL_IP:4000/status`) to see the address(es) other devices should use to reach this server, plus the active rooms, how many devices are connected to each, and whether each timer is running. It refreshes every 5 seconds. It also lists each connected device with its IP address, hostname (best effort, often blank), device/browser type (from the browser's user agent) and how long it has been connected. `/status.json` returns only the room and device counts, not the per-device details. Every open timer page counts as a device, whether it is displaying or controlling.
 
 ## Troubleshooting
 
