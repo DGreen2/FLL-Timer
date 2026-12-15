@@ -33,6 +33,21 @@ To use a different port, edit the `set PORT=` line in `Install Service.bat`, uni
 
 Double-click **`start-fll-timer.bat`**. It installs dependencies if needed, opens the firewall port, prints the addresses, and runs the server in a window. Close the window to stop it. Don't run it while the service is running: only one program can use a port.
 
+## Hosting online
+
+The timer can also run on the internet (for example at `timer.yourdomain.com`). It needs a host that runs Node.js with WebSocket support, so GitHub Pages and cloud storage buckets (static files only) will not work. See [DEPLOYMENT.md](DEPLOYMENT.md) for Railway, Render, Fly.io and similar. Point your domain or subdomain at the host (usually a CNAME record); the host provides HTTPS. There is no port in the address online, just `https://timer.yourdomain.com/roomname`.
+
+Notes for hosted use:
+
+- **Run exactly one copy.** Rooms and timer state are held in the server's memory, so two copies would split devices into separate rooms. Rooms also reset when the host restarts or redeploys.
+- **Port:** the server uses the `PORT` environment variable that the host provides, and falls back to 3000.
+- **Status page address:** behind a host's proxy the status page shows the site's own address instead of local network addresses. If it shows the wrong one, set `PUBLIC_URL` (for example `https://timer.yourdomain.com`).
+- **Device IP addresses:** the status page uses the real visitor address that the host's proxy reports. If it shows the proxy's address instead, set `TRUST_PROXY=1`.
+- **Password for the status page:** set `STATUS_PASSWORD` to require a password (any username) on `/status`, since it lists device IP addresses. Strongly recommended when hosted online. `/status.json` (room names and device counts only) and the room list stay public.
+- **Active rooms are visible to everyone** who opens the site, since anyone can see the room list and join any room code. Everyone sharing a hosted copy can see each other's active room names.
+
+Environment variables (all optional): `PORT`, `STATUS_PASSWORD`, `PUBLIC_URL`, `TRUST_PROXY`. On the local Windows service none of these are needed except the port, which `Install Service.bat` sets.
+
 ## Setup (any platform, development)
 
 1. Install dependencies:

@@ -78,4 +78,8 @@ git push -u origin main
 - All platforms provide HTTPS automatically (required for some browsers)
 - WebSocket connections work on all platforms
 - No environment variables needed for basic setup
+- Optional environment variables: `STATUS_PASSWORD` (password for the /status page, recommended), `PUBLIC_URL` (the site's address, if the status page shows the wrong one), `TRUST_PROXY=1` (if the status page shows the host's proxy address instead of visitors' IP addresses)
+- Run exactly one instance: rooms are kept in memory, so more than one copy splits devices into separate rooms
+- Static hosts (GitHub Pages, Google Cloud Storage buckets) cannot run this app; it needs a Node.js server
+- A custom domain such as `timer.yourdomain.com` is set up in the host's dashboard plus a CNAME record at your DNS provider
 - Room codes keep different events separate on the same deployment

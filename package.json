@@ -1,6 +1,6 @@
 {
   "name": "robotics-event-timer",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "type": "module",
   "scripts": {
     "start": "node server.js"
