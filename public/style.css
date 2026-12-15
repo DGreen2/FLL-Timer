@@ -302,17 +302,6 @@ body {
   cursor: pointer;
 }
 
-.sound-hint {
-  display: none;
-  position: fixed;
-  bottom: 8px;
-  right: 12px;
-  padding: 6px 12px;
-  background: rgba(244, 67, 54, 0.85);
-  border-radius: 5px;
-  font-size: 13px;
-}
-
 .version-label {
   position: fixed;
   bottom: 8px;

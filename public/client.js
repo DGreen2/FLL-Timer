@@ -301,15 +301,12 @@ function handleSoundUpload(event, type) {
   }
 }
 
-// Browsers block sound until the page has been clicked/tapped once.
-// Show a hint if a sound is blocked, and clear it on the first interaction.
-const soundHint = document.getElementById('soundHint');
-
+// Browsers block sound until the page has been clicked/tapped once;
+// resume the beep fallback's audio context on the first interaction.
 function unlockAudio() {
   if (audioContext && audioContext.state === 'suspended') {
     audioContext.resume();
   }
-  soundHint.style.display = 'none';
 }
 ['pointerdown', 'keydown', 'touchstart'].forEach(evt =>
   window.addEventListener(evt, unlockAudio, { passive: true })
@@ -322,12 +319,7 @@ function playSound(type) {
         // Replay the preloaded sound directly (cloning it re-loads the file and adds delay)
         const sound = audioFiles[type];
         sound.currentTime = 0;
-        sound.play().catch(e => {
-          console.log('Audio play failed:', e);
-          if (e && e.name === 'NotAllowedError') {
-            soundHint.style.display = 'block';
-          }
-        });
+        sound.play().catch(e => console.log('Audio play failed:', e));
       } else if (audioFiles[type].play) {
         // For beep sounds
         audioFiles[type].play();
